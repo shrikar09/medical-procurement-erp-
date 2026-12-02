@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medical Procurement</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;margin:0;background:#f0f5f3;color:#152e29}header{background:#173d36;color:white;padding:1.15rem max(1rem,calc((100% - 68rem)/2));display:flex;justify-content:space-between;align-items:center;gap:1rem}header strong{letter-spacing:.04em}main{max-width:70rem;margin:auto;padding:2rem 1rem}section{background:white;border:1px solid #d5e3de;border-radius:.8rem;padding:1.25rem;margin-bottom:1.2rem;overflow:auto}h1{font-size:clamp(1.8rem,5vw,2.6rem);margin-top:0}h2{margin-top:0}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.7rem;border-bottom:1px solid #e2ebe8}input,button{font:inherit;padding:.48rem .7rem;border-radius:.4rem}input{border:1px solid #829b94;max-width:100%}input[type=number]{width:7rem}button{background:#166354;color:white;border:1px solid transparent;cursor:pointer}header button{border-color:#acd4ca}form{display:flex;gap:.5rem;flex-wrap:wrap;align-items:end}label{display:grid;gap:.25rem}.error{color:#9b2424}
+</style>
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% set role = session.get('role') %}
+<header><strong>Medical Procurement</strong>{% if role %}<form method="post" action="{{ url_for('logout') }}">{{ csrf() }}<button>Sign out</button></form>{% endif %}</header>
+<main>
+{% if products is undefined %}
+<section><h1>Sign in</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{{ url_for('login') }}">{{ csrf() }}
+<label>Username<input name="name" autocomplete="username" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<button>Sign in</button></form></section>
+{% else %}
+<h1>{{ role|capitalize }} dashboard</h1>
+{% if role == 'distributor' %}
+<section><h2>Add a product</h2><form method="post" action="{{ url_for('add_product') }}">{{ csrf() }}
+<label>Name<input name="name" maxlength="100" required></label>
+<label>Stock<input type="number" name="stock" min="0" max="1000000" required></label>
+<label>Price in pence<input type="number" name="price" min="1" max="1000000" required></label>
+<button>Add product</button></form></section>
+{% endif %}
+<section><h2>Catalogue and stock</h2>
+<table><thead><tr><th>Product</th><th>Distributor</th><th>Unit price</th><th>In stock</th><th>Action</th></tr></thead><tbody>
+{% for p in products %}<tr><td>{{ p.name }}</td><td>{{ p.owner }}</td><td>£{{ '%.2f'|format(p.price / 100) }}</td><td>{{ p.stock }}</td><td>
+{% if role == 'hospital' and p.stock %}
+<form method="post" action="{{ url_for('order', product=p.id) }}">{{ csrf() }}<input aria-label="Order quantity for {{ p.name }}" name="units" type="number" min="1" max="{{ [p.stock,1000000]|min }}" value="1" required><button>Place order</button></form>
+{% elif role == 'distributor' and p.owner == session.name %}
+<form method="post" action="{{ url_for('restock', product=p.id) }}">{{ csrf() }}<input aria-label="Restock quantity for {{ p.name }}" name="units" type="number" min="1" max="1000000" value="1" required><button>Restock</button></form>
+{% endif %}</td></tr>{% else %}<tr><td colspan="5">No products yet.</td></tr>{% endfor %}
+</tbody></table></section>
+<section><h2>Orders</h2>
+<table><thead><tr><th>Order</th><th>Hospital</th><th>Product</th><th>Units</th><th>Total</th><th>Status</th></tr></thead><tbody>
+{% for o in orders %}<tr><td>#{{ o.id }}</td><td>{{ o.hospital }}</td><td>{{ o.product_name }}</td><td>{{ o.units }}</td><td>£{{ '%.2f'|format(o.unit_price * o.units / 100) }}</td><td>{{ o.status }}
+{% if role == 'distributor' and o.status != 'Delivered' %}
+<form method="post" action="{{ url_for('advance', order_id=o.id) }}">{{ csrf() }}<input type="hidden" name="status" value="{{ o.status }}"><button>{{ 'Mark dispatched' if o.status == 'Placed' else 'Mark delivered' }}</button></form>
+{% endif %}</td></tr>{% else %}<tr><td colspan="6">No orders yet.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endif %}
+</main></html>

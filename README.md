@@ -1,1 +1,41 @@
-# medical-procurement-erp-
+# Medical Procurement ERP
+
+A Python web app for hospital purchasing and distributor fulfilment. This independent implementation uses Flask, Jinja and SQLite. All demo data describes fictional accounts and products.
+
+| Role | Workflow |
+| --- | --- |
+| Hospital | Browse catalogue, order available stock and track own orders |
+| Distributor | Add products, restock own items and dispatch or deliver orders |
+| Admin | Review catalogue and orders across accounts |
+
+## Run locally
+
+Use Python 3.12. Run these commands from this directory.
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+export ERP_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+flask --app app init-demo
+flask --app app run
+```
+
+Open http://127.0.0.1:5000. Initialisation prints the generated password for each newly created account. Keep the output private. Use separate browser sessions to switch roles. Run the demo with a new database by choosing a fresh path through ERP_DB.
+
+## Container
+
+```sh
+docker build -t medical-procurement .
+docker volume create medical-procurement-data
+docker run --rm -e ERP_SECRET_KEY -v medical-procurement-data:/data medical-procurement flask --app app init-demo
+docker run --rm -p 127.0.0.1:8000:8000 -e ERP_SECRET_KEY -v medical-procurement-data:/data medical-procurement
+```
+
+The container runs as a non-root user. The /health endpoint checks that the database is accessible and initialised. Set ERP_HTTPS=1 when the application is served over HTTPS.
+
+## Design
+
+Account roles are checked on the server. Product stock is decremented with a guarded SQL update in the same transaction as order creation, so concurrent orders cannot oversell stock. The order stores the price per unit in pence at purchase time. Distributors can advance only orders for their own products and stale fulfilment forms are rejected. Forms use session-based CSRF tokens.
+
+This portfolio version runs as one web application with one SQLite database. It covers single-product orders and manual fulfilment. A production deployment would need account administration, billing integration, audit history, and operational controls such as managed backups.
