@@ -65,11 +65,11 @@ def check_form():
 
 @app.get('/health')
 def health():
-    with closing(connect()) as db:
-        try:
+    try:
+        with closing(connect()) as db:
             db.execute('SELECT name FROM accounts LIMIT 1')
-        except sqlite3.Error:
-            return {'ready': False}, 503
+    except sqlite3.Error:
+        return {'ready': False}, 503
     return {'ready': True}
 
 
